@@ -99,6 +99,7 @@ impl VhostUserVsockThread {
         tx_buffer_size: u32,
         groups: Vec<String>,
         cid_map: Arc<RwLock<CidMap>>,
+        host_cids: HashSet<u64>,
     ) -> Result<Self> {
         let mut host_listeners_map = HashMap::new();
         match &backend_info {
@@ -140,6 +141,7 @@ impl VhostUserVsockThread {
             tx_buffer_size,
             groups_set.clone(),
             cid_map.clone(),
+            host_cids,
         );
 
         {
@@ -847,7 +849,7 @@ mod tests {
 
         let cid_map: Arc<RwLock<CidMap>> = Arc::new(RwLock::new(HashMap::new()));
 
-        let t = VhostUserVsockThread::new(backend_info, 3, CONN_TX_BUF_SIZE, groups, cid_map);
+        let t = VhostUserVsockThread::new(backend_info, 3, CONN_TX_BUF_SIZE, groups, cid_map, HashSet::new());
         assert!(t.is_ok());
 
         let mut t = t.unwrap();

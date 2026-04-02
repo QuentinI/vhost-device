@@ -174,6 +174,10 @@ pub(crate) struct VsockConfig {
     tx_buffer_size: u32,
     queue_size: usize,
     groups: Vec<String>,
+    /// Additional CIDs to route to the UDS backend (alongside CID 2).
+    /// Useful for Nitro enclave emulation where the guest connects to CID 3
+    /// (parent instance) which should be handled by the host.
+    pub host_cids: HashSet<u64>,
 }
 
 impl VsockConfig {
@@ -194,6 +198,7 @@ impl VsockConfig {
             tx_buffer_size,
             queue_size,
             groups,
+            host_cids: HashSet::new(),
         }
     }
 
@@ -222,6 +227,10 @@ impl VsockConfig {
 
     pub fn get_groups(&self) -> Vec<String> {
         self.groups.clone()
+    }
+
+    pub fn get_host_cids(&self) -> HashSet<u64> {
+        self.host_cids.clone()
     }
 }
 
@@ -269,6 +278,7 @@ impl VhostUserVsockBackend {
             config.get_tx_buffer_size(),
             config.get_groups(),
             cid_map,
+            config.get_host_cids(),
         )?);
         let queues_per_thread = vec![QUEUE_MASK];
 

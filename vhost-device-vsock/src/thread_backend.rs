@@ -218,6 +218,8 @@ pub(crate) struct VsockThreadBackend {
     /// Set of groups assigned to the device which it is allowed to communicate
     /// with.
     groups_set: Arc<RwLock<HashSet<String>>>,
+    /// Additional CIDs to route to the UDS backend (alongside CID 2).
+    host_cids: HashSet<u64>,
 }
 
 impl VsockThreadBackend {
@@ -229,6 +231,7 @@ impl VsockThreadBackend {
         tx_buffer_size: u32,
         groups_set: Arc<RwLock<HashSet<String>>>,
         cid_map: Arc<RwLock<CidMap>>,
+        host_cids: HashSet<u64>,
     ) -> Self {
         Self {
             listener_map: HashMap::new(),
@@ -245,6 +248,7 @@ impl VsockThreadBackend {
             cid_map,
             raw_pkts_queue: Arc::new(RwLock::new(VecDeque::new())),
             groups_set,
+            host_cids,
         }
     }
 
@@ -329,7 +333,7 @@ impl VsockThreadBackend {
         #[allow(irrefutable_let_patterns)]
         if let BackendType::UnixDomainSocket(_) = &self.backend_info {
             let dst_cid = pkt.dst_cid();
-            if dst_cid != VSOCK_HOST_CID {
+            if dst_cid != VSOCK_HOST_CID && !self.host_cids.contains(&dst_cid) {
                 let cid_map = self.cid_map.read().unwrap();
                 if cid_map.contains_key(&dst_cid) {
                     let (sibling_raw_pkts_queue, sibling_groups_set, sibling_event_fd) =

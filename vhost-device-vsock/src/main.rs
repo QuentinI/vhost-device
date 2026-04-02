@@ -10,7 +10,7 @@ mod vsock_conn;
 
 use std::{
     any::Any,
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     convert::TryFrom,
     path::PathBuf,
     process::exit,
@@ -213,6 +213,7 @@ fn parse_vm_params(s: &str) -> Result<VsockConfig, VmArgsParseError> {
     let mut tx_buffer_size = None;
     let mut queue_size = None;
     let mut groups = None;
+    let mut host_cids: Option<HashSet<u64>> = None;
 
     #[cfg(feature = "backend_vsock")]
     let mut forward_cid = None;
@@ -247,6 +248,9 @@ fn parse_vm_params(s: &str) -> Result<VsockConfig, VmArgsParseError> {
                 queue_size = Some(val.parse().map_err(VmArgsParseError::ParseInteger)?)
             }
             "groups" => groups = Some(val.split('+').map(String::from).collect()),
+            "host_cids" | "host-cids" => {
+                host_cids = Some(val.split('+').map(|s| s.parse().unwrap()).collect())
+            }
             _ => return Err(VmArgsParseError::InvalidKey(key.to_string())),
         }
     }
@@ -283,14 +287,18 @@ fn parse_vm_params(s: &str) -> Result<VsockConfig, VmArgsParseError> {
         }
     };
 
-    Ok(VsockConfig::new(
+    let mut config = VsockConfig::new(
         guest_cid.unwrap_or(DEFAULT_GUEST_CID),
         socket.ok_or_else(|| VmArgsParseError::RequiredKeyNotFound("socket".to_string()))?,
         backend_info.clone(),
         tx_buffer_size.unwrap_or(DEFAULT_TX_BUFFER_SIZE),
         queue_size.unwrap_or(DEFAULT_QUEUE_SIZE),
         groups.unwrap_or(vec![DEFAULT_GROUP_NAME.to_string()]),
-    ))
+    );
+    if let Some(cids) = host_cids {
+        config.host_cids = cids;
+    }
+    Ok(config)
 }
 
 impl VsockArgs {
